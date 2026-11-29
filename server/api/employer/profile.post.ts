@@ -23,7 +23,7 @@ async function renameOrganization(orgId: string, name: string) {
     `select * from jobs where organization_id = $1 and status = 'live'`,
     [orgId],
   )
-  for (const job of rows) await refreshIndex(job)
+  for (const job of rows) await tryIndex(job)
 }
 
 // Creates or updates the employer profile for an organization the user belongs
