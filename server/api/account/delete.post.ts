@@ -23,11 +23,8 @@ export default defineEventHandler(async (event) => {
   // Search is a separate index. Unindex first so a Typesense failure cannot
   // leave a deleted company's jobs findable.
   const { rows: indexed } = soloOrgs.length
-    ? await pool.query<{ id: string; source: string; external_id: string | null }>(
-        'select id, source, external_id from jobs where organization_id = any($1)',
-        [soloOrgs],
-      )
-    : { rows: [] as { id: string; source: string; external_id: string | null }[] }
+    ? await pool.query<JobRow>('select * from jobs where organization_id = any($1)', [soloOrgs])
+    : { rows: [] as JobRow[] }
   for (const job of indexed) await unindexJob(publicJobId(job))
 
   const client = await pool.connect()
@@ -48,6 +45,8 @@ export default defineEventHandler(async (event) => {
     await client.query('commit')
   } catch (e) {
     await client.query('rollback')
+    // Rows survived, so put the live ones back in search.
+    for (const job of indexed.filter((j) => j.status === 'live')) await tryIndex(job)
     throw e
   } finally {
     client.release()
