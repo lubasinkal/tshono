@@ -57,6 +57,7 @@ export async function startCheckout(
   user: AccountUser,
   slug: string,
   successUrl: string,
+  orgId: string,
 ): Promise<string | null> {
   if (!polarClient) return null
   const product = PRODUCTS.find((p) => p.slug === slug)
@@ -65,6 +66,9 @@ export async function startCheckout(
   const checkout = await createCheckouts(polarClient)({
     products: [product.productId],
     external_customer_id: user.id,
+    // Only picks the buyer's company that gets the grant; membership is
+    // re-checked in orgForOrder, and what is granted still comes from product_id.
+    metadata: { organization_id: orgId },
     success_url: successUrl,
   })
   return checkout.url
@@ -81,10 +85,19 @@ interface PolarOrder {
   id?: string
   product_id?: string
   customer?: { external_id?: string | null; email?: string | null }
+  metadata?: Record<string, unknown>
 }
 
 async function orgForOrder(client: any, order: PolarOrder): Promise<string | null> {
   const externalId = order.customer?.external_id
+  const wanted = order.metadata?.organization_id
+  if (externalId && typeof wanted === 'string') {
+    const r = await client.query(
+      'select "organizationId" from member where "userId" = $1 and "organizationId" = $2',
+      [externalId, wanted],
+    )
+    if (r.rows[0]) return r.rows[0].organizationId
+  }
   if (externalId) {
     const r = await client.query(
       'select "organizationId" from member where "userId" = $1 order by "createdAt" asc limit 1',
