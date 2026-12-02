@@ -148,6 +148,8 @@ export async function grantOrder(payload: { data?: PolarOrder }): Promise<void> 
       return
     }
 
+    await client.query('update polar_orders set organization_id = $2 where id = $1', [order.id, orgId])
+
     if (plan) {
       await client.query(
         `insert into employer_profiles (organization_id, plan, plan_until, featured_credits)
@@ -169,7 +171,7 @@ export async function grantOrder(payload: { data?: PolarOrder }): Promise<void> 
     }
     await client.query('commit')
   } catch (e) {
-    await client.query('rollback')
+    await client.query('rollback').catch(() => {})
     throw e
   } finally {
     client.release()
