@@ -14,18 +14,16 @@ export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
   if (!id) throw createError({ statusCode: 400, statusMessage: 'missing candidate id' })
 
-  const [profile, user] = await Promise.all([
-    pool.query(
-      `select * from jobseeker_profiles p
+  const profile = await pool.query(
+      `select p.*, coalesce(u.name, '') as user_name from jobseeker_profiles p
+        left join "user" u on u.id = p.user_id
         where p.user_id = $1
           and (p.visible_to_employers
                or exists (select 1 from applications a
                             join jobs j on j.id = a.job_id
                            where a.user_id = p.user_id and j.organization_id = $2))`,
       [id, org.id],
-    ),
-    pool.query('select name from "user" where id = $1', [id]),
-  ])
+  )
   // Gate before reading CV sections; the lists have no visibility column.
   if (!profile.rows[0]) throw createError({ statusCode: 404, statusMessage: 'candidate not found' })
 
@@ -35,7 +33,7 @@ export default defineEventHandler(async (event) => {
   ])
 
   return {
-    name: user.rows[0]?.name ?? '',
+    name: profile.rows[0].user_name,
     profile: jobseekerFromRow(
       profile.rows[0],
       experience.rows.map(experienceFromRow),

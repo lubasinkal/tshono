@@ -1,4 +1,4 @@
-import { pool } from '~~/lib/db'
+import { withTx } from '~~/lib/db'
 import { parseJobseeker } from '~~/shared/jobseeker'
 
 // Creates or updates the signed-in user's jobseeker profile and CV sections in
@@ -12,9 +12,7 @@ export default defineEventHandler(async (event) => {
   if ('error' in parsed) throw createError({ statusCode: 422, statusMessage: parsed.error })
   const input = parsed.data
 
-  const client = await pool.connect()
-  try {
-    await client.query('begin')
+  await withTx(async (client) => {
     await client.query(
       `insert into jobseeker_profiles
          (user_id, headline, occupation, sector, location, work_mode, employment_type,
@@ -72,12 +70,6 @@ export default defineEventHandler(async (event) => {
       )
     }
 
-    await client.query('commit')
-  } catch (e) {
-    await client.query('rollback')
-    throw e
-  } finally {
-    client.release()
-  }
+  })
   return { ok: true }
 })

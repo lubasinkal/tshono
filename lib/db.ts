@@ -1,4 +1,4 @@
-import { Pool, types } from 'pg'
+import { Pool, types, type PoolClient } from 'pg'
 
 // pg parses DATE into a JS Date by default, which turns '2027-03-31' into a full
 // ISO timestamp on the wire and in Typesense. Keep calendar dates as strings.
@@ -13,3 +13,20 @@ export const pool = new Pool({
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 10_000,
 })
+
+// Runs fn in one transaction: commit on return, rollback on throw. A failing
+// rollback never masks the original error.
+export async function withTx<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool.connect()
+  try {
+    await client.query('begin')
+    const out = await fn(client)
+    await client.query('commit')
+    return out
+  } catch (e) {
+    await client.query('rollback').catch(() => {})
+    throw e
+  } finally {
+    client.release()
+  }
+}

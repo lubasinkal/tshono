@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg'
-import { pool } from '~~/lib/db'
+import { pool, withTx } from '~~/lib/db'
 import { districtFor, publicJobId, validateJob, type JobInput } from '~~/shared/job'
 import { indexJob, unindexJob } from './typesense'
 
@@ -126,23 +126,19 @@ async function syncIndex(job: JobRow): Promise<boolean> {
 // Locks the employer row so concurrent create/reopen cannot both pass the cap.
 async function assertCapacity(client: PoolClient, orgId: string, hint: string) {
   await client.query('insert into employer_profiles (organization_id) values ($1) on conflict do nothing', [orgId])
-  const { rows } = await client.query<{ plan_until: Date | null; n: number }>(
-    `select plan_until,
+  const { rows } = await client.query<{ paid: boolean; n: number }>(
+    `select coalesce(plan_until > now(), false) as paid,
             (select count(*)::int from jobs where organization_id = $1 and status = 'live') as n
        from employer_profiles where organization_id = $1 for update`,
     [orgId],
   )
-  const paid = rows[0]?.plan_until ? new Date(rows[0].plan_until) > new Date() : false
-  if (!paid && rows[0]!.n >= 5) {
+  if (!rows[0]!.paid && rows[0]!.n >= 5) {
     throw createError({ statusCode: 422, statusMessage: `free accounts can have 5 live jobs; ${hint}` })
   }
 }
 
 export async function createJob(orgId: string, company: string, input: JobInput) {
-  const client = await pool.connect()
-  let job: JobRow
-  try {
-    await client.query('begin')
+  const job = await withTx(async (client) => {
     await assertCapacity(client, orgId, 'subscribe or close one')
     const { rows } = await client.query<JobRow>(
       `insert into jobs (organization_id, source, company, title, sector, location, occupation, employment_type,
@@ -152,14 +148,8 @@ export async function createJob(orgId: string, company: string, input: JobInput)
        returning *`,
       [orgId, ...columns(company, input)],
     )
-    job = rows[0]!
-    await client.query('commit')
-  } catch (e) {
-    await client.query('rollback').catch(() => {})
-    throw e
-  } finally {
-    client.release()
-  }
+    return rows[0]!
+  })
   return { job, indexed: await tryIndex(job) }
 }
 
@@ -202,16 +192,12 @@ export async function listJobs(orgId: string) {
 
 // Spends one featured credit on a live job: 30 days at the top of search.
 export async function featureJob(id: string, orgId: string) {
-  const client = await pool.connect()
-  let job: JobRow
-  try {
-    await client.query('begin')
+  const job = await withTx(async (client) => {
     const profile = await client.query<{ featured_credits: number }>(
       'select featured_credits from employer_profiles where organization_id = $1 for update',
       [orgId],
     )
     if (!profile.rows[0] || profile.rows[0].featured_credits < 1) {
-      await client.query('rollback')
       throw createError({ statusCode: 422, statusMessage: 'no featured credits; buy a pack first' })
     }
     await client.query(
@@ -227,46 +213,31 @@ export async function featureJob(id: string, orgId: string) {
       [id, orgId],
     )
     if (!updated.rows.length) {
-      await client.query('rollback')
       throw createError({ statusCode: 404, statusMessage: 'live job not found' })
     }
-    job = updated.rows[0]!
-    await client.query('commit')
-  } catch (e) {
-    await client.query('rollback').catch(() => {})
-    throw e
-  } finally {
-    client.release()
-  }
+    return updated.rows[0]!
+  })
   return { job, indexed: await tryIndex(job) }
 }
 
 // Removes a job from featured placement. The spent credit is not refunded.
 export async function unfeatureJob(id: string, orgId: string) {
-  const client = await pool.connect()
-  try {
-    const updated = await client.query<JobRow>(
+  const updated = await pool.query<JobRow>(
       `update jobs
           set featured_until = null, updated_at = now()
         where id = $1 and organization_id = $2 and status = 'live' and featured_until is not null
         returning *`,
       [id, orgId],
     )
-    if (!updated.rows.length) {
-      throw createError({ statusCode: 404, statusMessage: 'featured job not found' })
-    }
-    return { job: updated.rows[0]!, indexed: await tryIndex(updated.rows[0]!) }
-  } finally {
-    client.release()
+  if (!updated.rows.length) {
+    throw createError({ statusCode: 404, statusMessage: 'featured job not found' })
   }
+  return { job: updated.rows[0]!, indexed: await tryIndex(updated.rows[0]!) }
 }
 
 // Reopens a closed job, respecting the same live-job cap as creation.
 export async function reopenJob(id: string, orgId: string) {
-  const client = await pool.connect()
-  let job: JobRow
-  try {
-    await client.query('begin')
+  const job = await withTx(async (client) => {
     await assertCapacity(client, orgId, 'close one first')
     const updated = await client.query<JobRow>(
       `update jobs set status = 'live', closed_at = null, updated_at = now()
@@ -275,16 +246,9 @@ export async function reopenJob(id: string, orgId: string) {
       [id, orgId],
     )
     if (!updated.rows.length) {
-      await client.query('rollback')
       throw createError({ statusCode: 404, statusMessage: 'closed job not found' })
     }
-    job = updated.rows[0]!
-    await client.query('commit')
-  } catch (e) {
-    await client.query('rollback').catch(() => {})
-    throw e
-  } finally {
-    client.release()
-  }
+    return updated.rows[0]!
+  })
   return { job, indexed: await tryIndex(job) }
 }

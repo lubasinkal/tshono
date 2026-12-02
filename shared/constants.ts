@@ -1,3 +1,5 @@
+// All dates and times in this app are UTC: the database session, the server and
+// calendar dates (closing, available_from) alike. Never convert to a local zone.
 export const CONTACT_EMAIL = 'tshono@mail.lubasiverse.com'
 
 export const SECTORS = [
