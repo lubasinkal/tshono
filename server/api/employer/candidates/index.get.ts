@@ -17,6 +17,9 @@ export default defineEventHandler(async (event) => {
   const yearsRaw = Number(q.minYears ?? 0)
   const minYears = Number.isInteger(yearsRaw) && yearsRaw > 0 && yearsRaw <= 50 ? yearsRaw : 0
 
+  const limit = pageSize(q.limit)
+  const cur = parseCursor(q.cursor)
+
   const { rows } = await pool.query(
     `select p.user_id as id,
             coalesce(u.name, '') as name,
@@ -24,7 +27,8 @@ export default defineEventHandler(async (event) => {
             p.work_mode as "workMode", p.employment_type as "employmentType",
             p.education_level as "educationLevel", p.relocate,
             p.available_from as "availableFrom",
-            p.skills, p.updated_at as "updatedAt"
+            p.skills, p.updated_at as "updatedAt",
+            p.updated_at::text as "cursorT", p.user_id as "cursorId"
        from jobseeker_profiles p
        join "user" u on u.id = p.user_id
       where p.visible_to_employers = true
@@ -32,9 +36,11 @@ export default defineEventHandler(async (event) => {
         and ($2 = '' or p.sector = $2)
         and ($3 = '' or p.location = $3)
         and p.years >= $4
-      order by p.updated_at desc
-      limit 20`,
-    [occupation, sector, location, minYears],
+        and ($5::timestamptz is null or (p.updated_at, p.user_id) < ($5::timestamptz, $6))
+      order by p.updated_at desc, p.user_id desc
+      limit $7`,
+    [occupation, sector, location, minYears, cur?.t ?? null, cur?.id ?? '', limit + 1],
   )
-  return { candidates: rows }
+  const { page, nextCursor } = paginate(rows, limit)
+  return { candidates: page.map(({ cursorT, cursorId, ...c }) => c), nextCursor }
 })

@@ -62,6 +62,9 @@
       <p>No candidates match those filters.</p>
       <p>Only jobseekers who turn visibility on appear here.</p>
     </div>
+    <button v-if="cursor" class="ghostbtn" type="button" :disabled="loadingMore" @click="loadMore">
+      {{ loadingMore ? 'loading…' : 'load more' }}
+    </button>
   </section>
 </template>
 
@@ -84,13 +87,32 @@ interface CandidateCard {
 const filters = reactive({ occupation: '', sector: '', location: '', minYears: '' as number | '' })
 
 // The fetcher watches the reactive filters, so the list narrows as you pick.
-const { data, error } = await useFetch<{ candidates: CandidateCard[] }>(
+const { data, error } = await useFetch<{ candidates: CandidateCard[]; nextCursor: string | null }>(
   '/api/employer/candidates',
   { query: filters },
 )
 if (error.value) await navigateTo('/login')
 
-const candidates = computed(() => data.value?.candidates ?? [])
+// Pages after the first are appended here; a new filter result starts over.
+const extra = ref<CandidateCard[]>([])
+const cursor = ref<string | null>(null)
+const loadingMore = ref(false)
+watch(data, (d) => { extra.value = []; cursor.value = d?.nextCursor ?? null }, { immediate: true })
+async function loadMore() {
+  loadingMore.value = true
+  try {
+    const r = await $fetch<{ candidates: CandidateCard[]; nextCursor: string | null }>(
+      '/api/employer/candidates',
+      { query: { ...filters, cursor: cursor.value } },
+    )
+    extra.value.push(...r.candidates)
+    cursor.value = r.nextCursor
+  } finally {
+    loadingMore.value = false
+  }
+}
+
+const candidates = computed(() => [...(data.value?.candidates ?? []), ...extra.value])
 const preview = (s: string) => s.split('\n').map((v) => v.trim()).filter(Boolean).join(', ').slice(0, 90)
 
 useHead({ title: 'candidate pool · tshono' })

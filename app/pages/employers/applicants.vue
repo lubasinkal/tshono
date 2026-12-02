@@ -72,6 +72,9 @@
       <p>No applications match.</p>
       <p>Jobseekers apply from the public job page.</p>
     </div>
+    <button v-if="cursor" class="ghostbtn" type="button" :disabled="loadingMore" @click="loadMore">
+      {{ loadingMore ? 'loading…' : 'load more' }}
+    </button>
   </section>
 </template>
 
@@ -96,6 +99,7 @@ interface Applicant {
 interface Payload {
   applicants: Applicant[]
   jobs: { id: string; title: string }[]
+  nextCursor: string | null
 }
 
 const STATUSES = APPLICATION_STATUSES
@@ -109,7 +113,23 @@ const filters = reactive({ jobId: String(route.query.job ?? ''), status: '' })
 const { data, error, refresh } = await useFetch<Payload>('/api/employer/applicants', { query: filters })
 if (error.value) await navigateTo('/login')
 
-const applicants = computed(() => data.value?.applicants ?? [])
+// Pages after the first are appended here; a refresh or new filter starts over.
+const extra = ref<Applicant[]>([])
+const cursor = ref<string | null>(null)
+const loadingMore = ref(false)
+watch(data, (d) => { extra.value = []; cursor.value = d?.nextCursor ?? null }, { immediate: true })
+async function loadMore() {
+  loadingMore.value = true
+  try {
+    const r = await $fetch<Payload>('/api/employer/applicants', { query: { ...filters, cursor: cursor.value } })
+    extra.value.push(...r.applicants)
+    cursor.value = r.nextCursor
+  } finally {
+    loadingMore.value = false
+  }
+}
+
+const applicants = computed(() => [...(data.value?.applicants ?? []), ...extra.value])
 const jobs = computed(() => data.value?.jobs ?? [])
 const jobName = computed(() => jobs.value.find((j) => j.id === filters.jobId)?.title ?? '')
 
