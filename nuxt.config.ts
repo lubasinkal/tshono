@@ -35,6 +35,9 @@ export default defineNuxtConfig({
     // The node server sends public assets raw unless they are precompressed.
     // Cloudflare Pages compresses on its own, so this is a no-op there.
     compressPublicAssets: { gzip: true, brotli: true },
+    // Hourly so a missed run never leaves an expired job searchable for a day.
+    experimental: { tasks: true },
+    scheduledTasks: { '0 * * * *': ['jobs:expire'] },
   },
   runtimeConfig: {
     public: {

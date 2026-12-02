@@ -10,7 +10,8 @@
     "postinstall": "nuxt prepare",
     "test": "bun test",
     "typecheck": "nuxt typecheck",
-    "db:migrate": "bun run scripts/migrate.ts"
+    "db:migrate": "bun run scripts/migrate.ts",
+    "jobs:expire": "bun run scripts/expire-jobs.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1167.0",

@@ -1,29 +1,21 @@
-import { pool } from '~~/lib/db'
+import { pool, withTx } from '~~/lib/db'
 import { LOCATIONS, SECTORS } from '~~/shared/constants'
 
 // Renames the org, copies the name onto its jobs, then re-indexes them: search
 // and job pages read the company from the index, so a stale copy would linger.
 async function renameOrganization(orgId: string, name: string) {
-  const client = await pool.connect()
-  try {
-    await client.query('begin')
+  await withTx(async (client) => {
     await client.query('update organization set name = $1 where id = $2', [name, orgId])
     await client.query(
       'update jobs set company = $1, updated_at = now() where organization_id = $2',
       [name, orgId],
     )
-    await client.query('commit')
-  } catch (e) {
-    await client.query('rollback')
-    throw e
-  } finally {
-    client.release()
-  }
+  })
   const { rows } = await pool.query(
     `select * from jobs where organization_id = $1 and status = 'live'`,
     [orgId],
   )
-  for (const job of rows) await tryIndex(job)
+  await tryIndexMany(rows)
 }
 
 // Creates or updates the employer profile for an organization the user belongs

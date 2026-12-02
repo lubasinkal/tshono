@@ -16,7 +16,11 @@ if (!key) {
 const base = `https://${host}/collections/jobs/documents`
 const headers = { 'X-TYPESENSE-API-KEY': key }
 
-const { rows } = await pool.query(`select * from jobs where status = 'live'`)
+const { rows } = await pool.query(
+  // Past-deadline jobs are closed by `bun run jobs:expire`; do not resurrect them here.
+  `select * from jobs where status = 'live'
+      and (closing is null or closing >= (now() at time zone 'utc')::date)`,
+)
 const docs = (rows as IndexableJob[]).map(toJobDoc)
 console.log(`postgres live jobs: ${docs.length}`)
 

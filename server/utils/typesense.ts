@@ -91,6 +91,20 @@ export async function indexJob(job: IndexableJob): Promise<boolean> {
   return true
 }
 
+// One /import call for many jobs. Resolves to per-job success, in input order;
+// a failed line never hides the others. Throws only when the call itself fails.
+export async function indexJobs(jobs: IndexableJob[]): Promise<boolean[]> {
+  if (!key() || !jobs.length) return jobs.map(() => false)
+  const res = await fetch(`https://${host()}/collections/jobs/documents/import?action=upsert`, {
+    method: 'POST',
+    headers: { 'X-TYPESENSE-API-KEY': key(), 'content-type': 'text/plain' },
+    body: jobs.map((j) => JSON.stringify(toJobDoc(j))).join('\n'),
+  })
+  if (!res.ok) throw new Error(`typesense import ${res.status}: ${(await res.text()).slice(0, 200)}`)
+  const lines = (await res.text()).split('\n').filter(Boolean).map((l) => JSON.parse(l))
+  return jobs.map((_, i) => lines[i]?.success === true)
+}
+
 // Takes the public document id (publicJobId), not a Postgres id.
 export async function unindexJob(publicId: string): Promise<void> {
   if (!key()) return
