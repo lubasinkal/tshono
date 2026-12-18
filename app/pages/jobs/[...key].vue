@@ -52,7 +52,7 @@
         <div class="applybox">
           <h2 class="applybox-title">how to apply</h2>
           <p><LinkifyText :text="job.applyInstructions || `Applications are handled by ${job.company} on their own site. Click below to open the application form.`" /></p>
-          <a class="applybtn" :href="externalHref(job.url)" target="_blank" rel="noopener noreferrer" @click="track('apply_click', { job: id, source: 'external' })">apply now ↗</a>
+          <a class="applybtn" :href="applyTarget" target="_blank" rel="noopener noreferrer" @click="track('apply_click', { job: id, source: 'external' })">apply now ↗</a>
         </div>
       </div>
       <aside class="jobside">
@@ -72,7 +72,7 @@
             <div class="fact"><dt>posted</dt><dd>{{ postedLabel }}</dd></div>
             <div class="fact"><dt>closes</dt><dd>{{ job.closing || 'not stated' }}</dd></div>
           </dl>
-          <a class="applybtn" :href="externalHref(job.url)" target="_blank" rel="noopener noreferrer" @click="track('apply_click', { job: id, source: 'external' })">apply at source ↗</a>
+          <a class="applybtn" :href="applyTarget" target="_blank" rel="noopener noreferrer" @click="track('apply_click', { job: id, source: 'external' })">Go to Source ↗</a>
         </div>
         <div class="sidecard">
           <h2 class="sideh">similar roles</h2>
@@ -95,7 +95,7 @@
 import type { SampleJob } from '~/data/sampleJobs'
 import { remoteGet, liveRaw, toJobHit, type JobHit } from '~/composables/useJobSearch'
 import { companyPath, jobPath, sectorPath, slugify } from '~~/shared/url'
-import { externalHref } from '~/utils/linkify'
+import { externalHref, linkify } from '~/utils/linkify'
 import { isFeatured } from '~~/shared/job'
 
 const route = useRoute()
@@ -179,6 +179,15 @@ const ogImage = computed(() => {
 })
 const pretty = (v: string) => v.replace(/_/g, ' ')
 const summary = computed(() => (job.value?.blurb ?? '').trim())
+
+// Scraped jobs carry the real application link in apply_instructions; the
+// document's `url` is only the listing page they were scraped from.
+const applyTarget = computed(() => {
+  const link = linkify(job.value?.applyInstructions ?? '').find(
+    (s) => s.kind === 'url' || s.kind === 'email',
+  )
+  return link?.href ?? externalHref(job.value?.url ?? '')
+})
 const salaryLabel = computed(() => {
   const j = job.value
   if (!j || (j.salaryMin === undefined && j.salaryMax === undefined)) return ''
