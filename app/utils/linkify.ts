@@ -11,11 +11,19 @@ export type LinkSegment =
 // copy, e.g. "firstrand.wd3.myworkdayjobs.com".
 const TLD = 'com|org|net|edu|gov|int|mil|info|biz|name|pro|aero|asia|cat|coop|jobs|mobi|museum|tel|travel|xyz|online|site|tech|store|club|space|website|dev|app|ai|io|me|tv|cc|us|uk|za|bw|na|zm|zw|mw|sz|ls|de|fr|nl|au|ca|in|eu|ch|se|no|fi|dk|it|es|pt|br|mx|ng|ke|eg|cn|jp|kr|sg|hk|nz|ru|ua|pl|tr|id|my|th|vn|ph|pk|bd|il|ae|sa|qa'
 
-// Order matters: a URL is consumed before its inner "www." or digits can be
+// Scraped copy often carries "label (https://full.url)" — the indexer keeps
+// the anchor label and its href that way. Match the pair first so the label
+// becomes one link to the exact target instead of two noisy links.
+const LABEL_URL =
+  `((?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\\.(?:${TLD}))|[A-Za-z][A-Za-z0-9 ]{0,60})\\s*\\(((?:https?:\\/\\/|www\\.)[^\\s<>"')]+)\\)`
+
+// Order matters: a labelled URL is consumed before its label or target can be
+// linkified separately, a URL before its inner "www." or digits can be
 // mistaken for a phone, an email before its domain and digits, and a domain
 // before its digits can be mistaken for a phone.
 const TOKEN_RE = new RegExp(
-  `(https?:\\/\\/[^\\s<>"']+|www\\.[^\\s<>"']+|[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}`
+  `(${LABEL_URL}`
+  + `|https?:\\/\\/[^\\s<>"']+|www\\.[^\\s<>"']+|[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}`
   + `|[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?(?:\\.[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?)*\\.(?:${TLD})(?![A-Z0-9-])`
   + `|\\+?\\d[\\d ().-]{5,}\\d)`,
   'gi',
@@ -62,7 +70,11 @@ export function linkify(input: string): LinkSegment[] {
     let token = raw
     let segment: LinkSegment | null = null
 
-    if (/^(https?:\/\/|www\.)/i.test(raw)) {
+    const labelled = raw.match(/^(.+?)\s*\(((?:https?:\/\/|www\.)[^)]+)\)$/i)
+    if (labelled) {
+      const label = labelled[1]!.trim()
+      if (label && label.length <= 80) segment = { kind: 'url', text: label, href: externalHref(labelled[2]!) }
+    } else if (/^(https?:\/\/|www\.)/i.test(raw)) {
       token = trimUrl(raw)
       if (token.length < 8) continue
       segment = { kind: 'url', text: token, href: externalHref(token) }

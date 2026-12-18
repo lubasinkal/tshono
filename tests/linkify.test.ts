@@ -24,6 +24,19 @@ test('linkify handles protocol URLs, trailing punctuation and local numbers', ()
   })
 })
 
+test('a label (url) pair becomes one clean link to the exact URL', () => {
+  const exact = 'https://firstrand.wd3.myworkdayjobs.com/FRB/job/Gaborone/Quantitative-Analyst_R55971'
+  const text = `Apply online via the FirstRand careers portal: firstrand.wd3.myworkdayjobs.com (${exact})`
+  const segs = linkify(text)
+  expect(segs).toContainEqual({
+    kind: 'url', text: 'firstrand.wd3.myworkdayjobs.com', href: exact,
+  })
+  expect(segs.map((s) => s.text).join('')).toBe('Apply online via the FirstRand careers portal: firstrand.wd3.myworkdayjobs.com')
+  expect(linkify('apply here (https://example.com/jobs/1)')).toContainEqual({
+    kind: 'url', text: 'apply here', href: 'https://example.com/jobs/1',
+  })
+})
+
 test('linkify links bare domains with the right scheme', () => {
   expect(linkify('Apply online via the FirstRand careers portal: firstrand.wd3.myworkdayjobs.com')).toContainEqual({
     kind: 'url',
