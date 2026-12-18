@@ -24,8 +24,19 @@ test('linkify handles protocol URLs, trailing punctuation and local numbers', ()
   })
 })
 
-test('linkify leaves dates, ids and plain words alone', () => {
-  const text = 'Posted 2024-2025. Ref emp-12345678. Role ID abc71234567def.'
+test('linkify links bare domains with the right scheme', () => {
+  expect(linkify('Apply online via the FirstRand careers portal: firstrand.wd3.myworkdayjobs.com')).toContainEqual({
+    kind: 'url',
+    text: 'firstrand.wd3.myworkdayjobs.com',
+    href: 'https://firstrand.wd3.myworkdayjobs.com',
+  })
+  expect(linkify('See example.co.bw.')).toContainEqual({
+    kind: 'url', text: 'example.co.bw', href: 'https://example.co.bw',
+  })
+})
+
+test('linkify leaves dates, ids, filenames and plain words alone', () => {
+  const text = 'Posted 2024-2025. Ref emp-12345678. Role ID abc71234567def. See main.css and og.jpg.'
   expect(linkify(text)).toEqual([{ kind: 'text', text }])
 })
 

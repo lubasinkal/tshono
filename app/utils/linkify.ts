@@ -6,9 +6,20 @@ export type LinkSegment =
   | { kind: 'email'; text: string; href: string }
   | { kind: 'phone'; text: string; href: string }
 
+// A common TLD allowlist keeps file names (main.css, og.jpg) and decimal
+// numbers out of the link detector while still catching bare domains in job
+// copy, e.g. "firstrand.wd3.myworkdayjobs.com".
+const TLD = 'com|org|net|edu|gov|int|mil|info|biz|name|pro|aero|asia|cat|coop|jobs|mobi|museum|tel|travel|xyz|online|site|tech|store|club|space|website|dev|app|ai|io|me|tv|cc|us|uk|za|bw|na|zm|zw|mw|sz|ls|de|fr|nl|au|ca|in|eu|ch|se|no|fi|dk|it|es|pt|br|mx|ng|ke|eg|cn|jp|kr|sg|hk|nz|ru|ua|pl|tr|id|my|th|vn|ph|pk|bd|il|ae|sa|qa'
+
 // Order matters: a URL is consumed before its inner "www." or digits can be
-// mistaken for a phone, and an email before its digits can be either.
-const TOKEN_RE = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|\+?\d[\d ().-]{5,}\d)/gi
+// mistaken for a phone, an email before its domain and digits, and a domain
+// before its digits can be mistaken for a phone.
+const TOKEN_RE = new RegExp(
+  `(https?:\\/\\/[^\\s<>"']+|www\\.[^\\s<>"']+|[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}`
+  + `|[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?(?:\\.[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?)*\\.(?:${TLD})(?![A-Z0-9-])`
+  + `|\\+?\\d[\\d ().-]{5,}\\d)`,
+  'gi',
+)
 
 function trimUrl(raw: string): string {
   return raw.replace(/[.,;:!?)\]}"']+$/g, '')
@@ -58,6 +69,9 @@ export function linkify(input: string): LinkSegment[] {
     } else if (raw.includes('@')) {
       token = raw.replace(/[.,;:!?]+$/, '')
       segment = { kind: 'email', text: token, href: `mailto:${token}` }
+    } else if (/[A-Za-z]/i.test(raw)) {
+      token = trimUrl(raw)
+      if (/[A-Za-z]/i.test(token)) segment = { kind: 'url', text: token, href: externalHref(token) }
     } else {
       token = raw.replace(/[.,;:!?)\]}"']+$/g, '')
       if (isPhone(token)) segment = { kind: 'phone', text: token, href: telHref(token) }
