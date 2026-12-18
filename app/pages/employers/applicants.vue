@@ -48,13 +48,14 @@
           <div class="jobcard-meta">
             {{ [a.jobTitle, a.headline, a.location, a.years ? `${a.years} yrs` : ''].filter(Boolean).join(' · ') }}
           </div>
-          <div v-if="a.note" class="jobcard-meta">“{{ a.note }}”</div>
+          <div v-if="a.note" class="jobcard-meta">“<LinkifyText :text="a.note" />”</div>
           <div class="jobcard-meta">applied {{ String(a.createdAt).slice(0, 10) }}</div>
         </div>
 
         <div class="jobcard-actions">
           <NuxtLink :to="`/employers/candidates/${a.userId}?from=applications`" class="ilink">profile</NuxtLink>
-          <a v-if="a.phone" :href="`tel:${a.phone}`" class="ilink">call</a>
+          <a v-if="a.email" :href="`mailto:${a.email}`" class="ilink">email {{ a.email }}</a>
+          <a v-if="a.phone" :href="telHref(a.phone)" class="ilink">call {{ a.phone }}</a>
           <NuxtLink :to="`/employers/applicants?job=${a.jobId}`" class="ilink">job</NuxtLink>
           <button
             v-for="s in STATUSES"
@@ -80,6 +81,7 @@
 
 <script setup lang="ts">
 import { APPLICATION_STATUSES } from '~~/shared/application'
+import { telHref } from '~/utils/linkify'
 
 interface Applicant {
   id: string
@@ -87,6 +89,7 @@ interface Applicant {
   jobId: string
   jobTitle: string
   name: string
+  email: string
   headline: string | null
   location: string | null
   years: number | null

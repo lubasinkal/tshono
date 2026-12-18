@@ -16,7 +16,7 @@
           <div class="jobbody">
             <template v-if="p?.about">
               <h3>about</h3>
-              <p>{{ p.about }}</p>
+              <p><LinkifyText :text="p.about" /></p>
             </template>
 
             <template v-if="p?.experience.length">
@@ -25,7 +25,7 @@
                 <li v-for="(r, i) in p.experience" :key="i">
                   <strong>{{ r.title }}</strong> · {{ r.company }}<br />
                   {{ r.startDate }} – {{ r.current ? 'present' : r.endDate }}
-                  <template v-if="r.description"><br />{{ r.description }}</template>
+                  <template v-if="r.description"><br /><LinkifyText :text="r.description" /></template>
                 </li>
               </ul>
             </template>
@@ -51,7 +51,7 @@
 
             <template v-if="p?.certifications">
               <h3>certifications &amp; licences</h3>
-              <p>{{ p.certifications }}</p>
+              <p><LinkifyText :text="p.certifications" /></p>
             </template>
           </div>
         </div>
@@ -72,7 +72,7 @@
               <div v-if="p?.relocate" class="fact"><dt>relocation</dt><dd>willing</dd></div>
               <div v-if="p?.availableFrom" class="fact"><dt>available</dt><dd>{{ p.availableFrom }}</dd></div>
             </dl>
-            <a v-if="p?.phone" class="applybtn" :href="`tel:${p.phone}`">call {{ p.phone }}</a>
+            <a v-if="p?.phone" class="applybtn" :href="telHref(p.phone)">call {{ p.phone }}</a>
           </div>
         </aside>
       </div>
@@ -87,6 +87,7 @@
 
 <script setup lang="ts">
 import type { JobseekerInput } from '~~/shared/jobseeker'
+import { telHref } from '~/utils/linkify'
 
 interface Payload {
   name: string

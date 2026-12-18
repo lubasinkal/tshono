@@ -7,23 +7,23 @@
         <h1 class="title">{{ job.title }}</h1>
         <p class="sub"><NuxtLink :to="companyPath(job.company)">{{ job.company }}</NuxtLink> · {{ job.location }}</p>
 
-        <p v-if="summary" class="jobsummary">{{ summary }}</p>
+        <p v-if="summary" class="jobsummary"><LinkifyText :text="summary" /></p>
 
         <div v-if="bodyBlocks.length" class="jobbody">
           <template v-if="responsibilities.length">
             <h3>key responsibilities</h3>
-            <ul><li v-for="(r, i) in responsibilities" :key="i">{{ r }}</li></ul>
+            <ul><li v-for="(r, i) in responsibilities" :key="i"><LinkifyText :text="r" /></li></ul>
           </template>
           <template v-if="requirements.length">
             <h3>requirements</h3>
-            <ul><li v-for="(r, i) in requirements" :key="i">{{ r }}</li></ul>
+            <ul><li v-for="(r, i) in requirements" :key="i"><LinkifyText :text="r" /></li></ul>
           </template>
           <template v-for="(b, i) in bodyBlocks" :key="i">
-            <h3 v-if="b.kind === 'h'">{{ b.text }}</h3>
+            <h3 v-if="b.kind === 'h'"><LinkifyText :text="b.text" /></h3>
             <ul v-else-if="b.kind === 'ul'">
-              <li v-for="(it, k) in b.items" :key="k">{{ it }}</li>
+              <li v-for="(it, k) in b.items" :key="k"><LinkifyText :text="it" /></li>
             </ul>
-            <p v-else>{{ b.text }}</p>
+            <p v-else><LinkifyText :text="b.text" /></p>
           </template>
         </div>
 
@@ -51,8 +51,8 @@
 
         <div class="applybox">
           <h2 class="applybox-title">how to apply</h2>
-          <p>{{ job.applyInstructions || `Applications are handled by ${job.company} on their own site. Click below to open the application form.` }}</p>
-          <a class="applybtn" :href="job.url" target="_blank" rel="noopener" @click="track('apply_click', { job: id, source: 'external' })">apply now ↗</a>
+          <p><LinkifyText :text="job.applyInstructions || `Applications are handled by ${job.company} on their own site. Click below to open the application form.`" /></p>
+          <a class="applybtn" :href="externalHref(job.url)" target="_blank" rel="noopener noreferrer" @click="track('apply_click', { job: id, source: 'external' })">apply now ↗</a>
         </div>
       </div>
       <aside class="jobside">
@@ -72,7 +72,7 @@
             <div class="fact"><dt>posted</dt><dd>{{ postedLabel }}</dd></div>
             <div class="fact"><dt>closes</dt><dd>{{ job.closing || 'not stated' }}</dd></div>
           </dl>
-          <a class="applybtn" :href="job.url" target="_blank" rel="noopener" @click="track('apply_click', { job: id, source: 'external' })">apply at source ↗</a>
+          <a class="applybtn" :href="externalHref(job.url)" target="_blank" rel="noopener noreferrer" @click="track('apply_click', { job: id, source: 'external' })">apply at source ↗</a>
         </div>
         <div class="sidecard">
           <h2 class="sideh">similar roles</h2>
@@ -95,6 +95,7 @@
 import type { SampleJob } from '~/data/sampleJobs'
 import { remoteGet, liveRaw, toJobHit, type JobHit } from '~/composables/useJobSearch'
 import { companyPath, jobPath, sectorPath, slugify } from '~~/shared/url'
+import { externalHref } from '~/utils/linkify'
 import { isFeatured } from '~~/shared/job'
 
 const route = useRoute()

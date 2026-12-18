@@ -27,15 +27,15 @@
 
       <div v-if="company" class="sidecard">
         <h2 class="sideh">about {{ name.toLowerCase() }}</h2>
-        <p v-if="company.about" class="jobbody">{{ company.about }}</p>
+        <p v-if="company.about" class="jobbody"><LinkifyText :text="company.about" /></p>
         <dl class="facts">
-          <div v-if="company.website" class="fact"><dt>website</dt><dd><a :href="company.website" target="_blank" rel="noopener">{{ company.website.replace(/^https?:\/\//, '') }}</a></dd></div>
+          <div v-if="company.website" class="fact"><dt>website</dt><dd><a :href="externalHref(company.website)" target="_blank" rel="noopener noreferrer">{{ company.website.replace(/^https?:\/\//, '') }}</a></dd></div>
           <div v-if="company.sector" class="fact"><dt>sector</dt><dd>{{ company.sector.toLowerCase() }}</dd></div>
           <div v-if="company.location" class="fact"><dt>location</dt><dd>{{ company.location.toLowerCase() }}</dd></div>
           <div v-if="company.contact_name" class="fact"><dt>contact</dt><dd>{{ company.contact_name }}</dd></div>
-          <div v-if="company.phone" class="fact"><dt>phone</dt><dd>{{ company.phone }}</dd></div>
+          <div v-if="company.phone" class="fact"><dt>phone</dt><dd><a :href="telHref(company.phone)">{{ company.phone }}</a></dd></div>
           <div v-if="company.email" class="fact"><dt>email</dt><dd><a :href="`mailto:${company.email}`">{{ company.email }}</a></dd></div>
-          <div v-if="company.address" class="fact"><dt>address</dt><dd>{{ company.address }}</dd></div>
+          <div v-if="company.address" class="fact"><dt>address</dt><dd><LinkifyText :text="company.address" /></dd></div>
         </dl>
       </div>
 
@@ -78,6 +78,7 @@
 
 <script setup lang="ts">
 import { useJobData } from '~/composables/useJobData'
+import { externalHref, telHref } from '~/utils/linkify'
 import { companyPath, jobPath, slugify } from '~~/shared/url'
 import { isFeatured } from '~~/shared/job'
 

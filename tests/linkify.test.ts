@@ -1,0 +1,38 @@
+import { test, expect } from 'bun:test'
+import { externalHref, linkify, telHref } from '../app/utils/linkify'
+
+test('linkify detects URLs, emails and phone numbers in order', () => {
+  const segs = linkify('Apply at www.example.co.bw or email hr@example.co.bw, call +267 71 234 567.')
+  expect(segs.filter((s) => s.kind === 'url')).toEqual([
+    { kind: 'url', text: 'www.example.co.bw', href: 'https://www.example.co.bw' },
+  ])
+  expect(segs.filter((s) => s.kind === 'email')).toEqual([
+    { kind: 'email', text: 'hr@example.co.bw', href: 'mailto:hr@example.co.bw' },
+  ])
+  expect(segs.filter((s) => s.kind === 'phone')).toEqual([
+    { kind: 'phone', text: '+267 71 234 567', href: 'tel:+26771234567' },
+  ])
+  expect(segs.map((s) => s.text).join('')).toBe('Apply at www.example.co.bw or email hr@example.co.bw, call +267 71 234 567.')
+})
+
+test('linkify handles protocol URLs, trailing punctuation and local numbers', () => {
+  expect(linkify('See https://example.com/apply?q=1, then call 071234567.')).toContainEqual({
+    kind: 'url', text: 'https://example.com/apply?q=1', href: 'https://example.com/apply?q=1',
+  })
+  expect(linkify('Call 71234567.')).toContainEqual({
+    kind: 'phone', text: '71234567', href: 'tel:71234567',
+  })
+})
+
+test('linkify leaves dates, ids and plain words alone', () => {
+  const text = 'Posted 2024-2025. Ref emp-12345678. Role ID abc71234567def.'
+  expect(linkify(text)).toEqual([{ kind: 'text', text }])
+})
+
+test('external values gain a scheme only when missing', () => {
+  expect(externalHref('example.co.bw')).toBe('https://example.co.bw')
+  expect(externalHref('https://example.co.bw')).toBe('https://example.co.bw')
+  expect(externalHref('mailto:a@b.co')).toBe('mailto:a@b.co')
+  expect(externalHref('')).toBe('')
+  expect(telHref('+267 (71) 234-567')).toBe('tel:+26771234567')
+})
